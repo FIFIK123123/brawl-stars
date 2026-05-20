@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>BRAWL STUDIO</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: 'Arial Black', sans-serif; }
+        html, body { width: 100%; height: 100%; background: #111; color: #fff; overflow: hidden; position: fixed; }
+        
+        /* --- HORIZONTÁLNE MENU --- */
+        #main-menu { position: absolute; width: 100%; height: 100%; background: radial-gradient(circle, #1a052e, #4a2d80); display: flex; flex-direction: column; justify-content: space-between; z-index: 10; padding-bottom: env(safe-area-inset-bottom); }
+        
+        /* Horná lišta progresu */
+        .top-bar { display: flex; justify-content: space-around; align-items: center; background: rgba(0,0,0,0.8); padding: 8px 10px; border-bottom: 4px solid #f3a712; }
+        .currency { font-size: 16px; font-weight: bold; text-shadow: 2px 2px #000; display: flex; align-items: center; gap: 5px; }
+        
+        /* Stred menu a rozloženie */
+        .menu-content { display: flex; flex: 1; justify-content: space-between; padding: 15px 30px; align-items: center; }
+        
+        /* USPORIADANIE MENU: Naľavo kolonky Brawleri a pod nimi SHOP */
+        .left-menu { display: flex; flex-direction: column; gap: 15px; width: 200px; }
+        .menu-btn { background: #ff4500; color: white; border: 3px solid #fff; padding: 14px; font-size: 18px; cursor: pointer; border-radius: 12px; text-shadow: 2px 2px #000; box-shadow: 0 5px #aa2200; width: 100%; text-align: center; }
+        .menu-btn:active { transform: translateY(3px); box-shadow: 0 2px #aa2200; }
+        .shop-btn { background: #f3a712; box-shadow: 0 5px #b87a06; }
+        
+        /* Stredná časť s vybratým brawlerom */
+        .center-menu { text-align: center; display: flex; flex-direction: column; align-items: center; }
+        .brawler-avatar-placeholder { font-size: 70px; margin: 10px 0; animation: float 2s infinite alternate; }
+        @keyframes float { from { transform: translateY(0px); } to { transform: translateY(-10px); } }
+
+        /* USPORIADANIE MENU: Napravo dole PLAY, naľavo od neho výber máp */
+        .right-menu { display: flex; align-items: flex-end; gap: 15px; align-self: flex-end; margin-bottom: 25px; }
+        .map-select-btn { background: #008cba; color: white; border: 3px solid #fff; padding: 12px 20px; font-size: 16px; border-radius: 12px; cursor: pointer; box-shadow: 0 5px #005f7b; text-shadow: 1px 1px #000; }
+        .play-btn { background: #4caf50; font-size: 32px; padding: 15px 60px; box-shadow: 0 8px #2e7d32; border-radius: 18px; border: 3px solid #fff; }
+        .play-btn:active { transform: translateY(4px); box-shadow: 0 2px #2e7d32; }
+
+        /* Okná (Shop, Brawleri, Mapy) */
+        .window { display: none; position: absolute; top: 5%; left: 5%; width: 90%; height: 90%; background: rgba(15,15,15,0.98); border: 4px solid #f3a712; border-radius: 20px; z-index: 20; padding: 20px; overflow-y: auto; }
+        .close-btn { position: absolute; top: 10px; right: 20px; font-size: 32px; cursor: pointer; color: red; font-weight: bold; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-top: 15px; }
+        .card { background: #252525; border: 3px solid #444; padding: 12px; text-align: center; border-radius: 12px; cursor: pointer; position: relative; }
+        .card.unlocked { border-color: #4caf50; background: #1a331a; }
+        .card.selected { border-color: #f3a712; box-shadow: 0 0 15px #f3a712; }
+
+        /* Tap to Open obrazovka pre boxy a dropy */
+        #box-screen { display: none; position: absolute; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 100; justify-content: center; align-items: center; flex-direction: column; }
+        #box-clicker { font-size: 110px; cursor: pointer; animation: punch 0.4s infinite alternate; }
+        @keyframes punch { from { transform: scale(1); } to { transform: scale(1.15); } }
+        #reward-text { font-size: 26px; text-align: center; margin-top: 20px; color: #f3a712; font-weight: bold; text-shadow: 2px 2px #000; }
+
+        /* --- HERNÁ OBRAZOVKA A OVLÁDANIE --- */
+        #game-screen { display: none; position: absolute; width: 100%; height: 100%; background: #1e120c; z-index: 5; }
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        /* Mobilné Joysticky (Fungujú dotykovo na mobile, na PC funguje myš/klávesnica) */
+        .joystick-zone { position: absolute; bottom: 0; width: 45%; height: 70%; z-index: 7; }
+        #left-touch-zone { left: 0; }
+        #right-touch-zone { right: 0; }
+        .joystick-base { position: absolute; width: 110px; height: 110px; background: rgba(0,0,0,0.4); border: 3px solid rgba(255,255,255,0.5); border-radius: 50%; display: none; pointer-events: none; }
+        .joystick-stick { position: absolute; width: 45px; height: 45px; background: #008cba; border-radius: 50%; top: 32.5px; left: 32.5px; pointer-events: none; }
+        #right-joystick-base .joystick-stick { background: #ff4500; }
+
+        /* Tlačidlá pre Gadget a Ultinu pod pravým palcom */
+        .action-container { position: absolute; bottom: 25px; right: 140px; display: flex; gap: 15px; z-index: 8; }
+        .action-btn { width: 65px; height: 65px; border: 3px solid white; border-radius: 50%; display: none; justify-content: center; align-items: center; font-size: 24px; cursor: pointer; text-shadow: 1px 1px #000; }
+        #gadget-btn { background: #008cba; box-shadow: 0 4px #005f7b; }
+        #ult-btn { background: #e6c300; box-shadow: 0 4px #a38a00; width: 85px; height: 85px; position: absolute; bottom: -10px; right: -110px; font-size: 22px; }
+    </style>
+</head>
+<body>
+
+    <!-- HLAVNÉ MENU -->
+    <div id="main-menu">
+        <!-- Horná lišta: Prestiže, Poháre, Mince, Gemy, Blingy, Buffs -->
+        <div class="top-bar">
+            <div class="currency" style="color: #dfad12;" id="prestige-ui">🎖️ Prestige: 0</div>
+            <div class="currency">🏆 Poháre: <span id="trophies-val">0</span></div>
+            <div class="currency" style="color: #4caf50;">💵 Peniaze: <span id="coins-val">0</span></div>
+            <div class="currency" style="color: #00ffff;">💎 Gemy: <span id="gems-val">100</span></div>
+            <div class="currency" style="color: #e600e6;">✨ Blingy: <span id="bling-val">0</span></div>
+            <div class="currency" style="color: #ff9800;">🔥 Buffies: <span id="buffs-val">0</span></div>
+        </div>
+
+        <!-- Stred a usporiadanie menu podľa zadania -->
+        <div class="menu-content">
+            <!-- NAĽAVO: Brawleri a pod nimi SHOP -->
+            <div class="left-menu">
+                <button class="menu-btn" onclick="openWindow('brawlers-window')">🦸 BRAWLERI</button>
+                <button class="menu-btn shop-btn" onclick="openWindow('shop-window')">🏪 SHOP</button>
+            </div>
+            
+            <!-- STRED: Aktuálna postava -->
+            <div class="center-menu">
+                <h1 style="font-size: 35px; text-shadow: 4px 4px #000; color: #f3a712;">BRAWL STARS</h1>
+                <div class="brawler-avatar-placeholder" id="menu-avatar">🤠</div>
+                <div id="active-brawler-display" style="font-size: 18px; background: rgba(0,0,0,0.6); padding: 8px 16px; border-radius: 10px;">Shelly (Level 1)</div>
+            </div>
+
+            <!-- NAPRAVO: Dole PLAY a naľavo od neho výber máp -->
+            <div class="right-menu">
+                <div style="background: rgba(0,0,0,0.6); padding: 8px; border-radius: 10px; text-align: center; display:flex; flex-direction:column; gap:2px;">
+                    <span style="font-size: 11px; color: #ccc;">ZVOLENÝ MÓD:</span>
+                    <div id="current-mode-display" style="font-size: 16px; color: #f3a712; font-weight:bold;">Showdown 🌵</div>
+                </div>
+                <button class="map-select-btn" onclick="openWindow('maps-window')">🗺️ MAPY</button>
+                <button class="menu-btn play-btn" onclick="startGame()">PLAY 🎮</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OKNO: BRAWLERI -->
+    <div id="brawlers-window" class="window">
+        <span class="close-btn" onclick="closeWindow('brawlers-window')">✖</span>
+        <h2>Brawleri (Dostupných 80)</h2>
+        <button class="menu-btn" style="font-size:13px; padding:6px; width:auto; margin-top:5px;" onclick="triggerPrestige()">🎖️ Reset a Kúpiť Prestige (1000 Mincí)</button>
+        <div class="grid" id="brawlers-grid"></div>
+    </div>
+
+    <!-- OKNO: SHOP -->
+    <div id="shop-window" class="window">
+        <span class="close-btn" onclick="closeWindow('shop-window')">✖</span>
+        <h2>Dnešný Shop 🏪 (Zdražený!)</h2>
+        <div class="grid">
+            <div class="card unlocked" onclick="buyBox('star', 250, 'coins')">⭐ Star Drop<br><b style="color:#ff9800;">250 Mincí</b></div>
+            <div class="card unlocked" onclick="buyBox('chaos', 80, 'gems')">🌀 Chaos Drop<br><b style="color:#00ffff;">80 Gemov</b></div>
+            <div class="card unlocked" onclick="buyBox('starnova', 600, 'bling')">🌌 Star Nova Drop<br><b style="color:#e600e6;">600 Blingov</b></div>
+            <div class="card unlocked" onclick="buyBox('megabox', 150, 'gems')">📦 Megabox<br>(5 odmien!)<br><b style="color:#00ffff;">150 Gemov</b></div>
+            <div class="card unlocked" onclick="buyBuff()">🔥 Trvalé Buffies (+5% dmg)<br><b style="color:#ff9800;">600 Mincí</b></div>
+        </div>
+    </div>
+
+    <!-- OKNO: MAPY A MÓDY -->
+    <div id="maps-window" class="window">
+        <span class="close-btn" onclick="closeWindow('maps-window')">✖</span>
+        <h2>Vyber si herný mód 🗺️</h2>
+        <div class="grid" id="modes-grid"></div>
+    </div>
+
+    <!-- TAP TO OPEN OBRAZOVKA (DROP OPENING) -->
+    <div id="box-screen">
+        <div id="box-clicker">🎁</div>
+        <div id="reward-text">Ťukni pre otvorenie dropu!</div>
+        <button class="menu-btn" id="close-box-btn" style="display:none; margin-top:20px; width:auto; padding:10px 30px;" onclick="exitBoxScreen()">Zavrieť</button>
+    </div>
+
+    <!-- HERNÁ PLOCHA -->
+    <div id="game-screen">
+        <!-- Joysticky pre dotykové mobilné ovládanie -->
+        <div id="left-touch-zone" class="joystick-zone"></div>
+        <div id="right-touch-zone" class="joystick-zone"></div>
+        <div id="left-joystick-base" class="joystick-base"><div class="joystick-stick" id="left-joystick-stick"></div></div>
+        <div id="right-joystick-base" class="joystick-base"><div class="joystick-stick" id="right-joystick-stick"></div></div>
+
+        <!-- Akčné prvky -->
+        <div class="action-container">
+            <div id="gadget-btn" class="action-btn" onclick="useGadget()">🧪</div>
+            <div id="ult-btn" class="action-btn" onclick="activateUltimate()">💥 ULT</div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <script>
+        // --- DATA A HERNÉ MÓDY ---
+        const MODES = {
+            showdown: { name: "Showdown 🌵", desc: "Klasický Battle Royale! Na mape sú bedne s energiami (📦) a boti bojujú hlava-nehlava proti sebe aj proti tebe. Musíš ostať posledný nažive!" },
+            gemgrab: { name: "Gem Grab 💎", desc: "V strede mapy je fialová baňa, ktorá generuje drahokameny. Tvojím cieľom je zozbierať ich aspoň 5. Pozor, boti ti ich skúsia ukradnúť!" },
+            heist: { name: "Heist 🏦", desc: "Žiadni otravní boti! Na mape stojí obrí nepriateľský trezor (🏦) s veľkým množstvom HP. Musíš sa k nemu prestrieľať a zničiť ho skôr, než ti vyprší čas." },
+            brawlball: { name: "Brawl Ball ⚽", desc: "Na mape sa objaví čiernobiela lopta (⚽). Musíš k nej prísť, vziať ju a strelit ju ako naboj do súperovej brány na vrchu mapy, zatiaľ čo ťa boti bránia!" },
+            bounty: { name: "Bounty ⭐", desc: "Čistý Team Deathmatch. Každý bot, ktorého porazíš, ti pridá hviezdy!!! Vyhrávaš, keď nazbieraš dostatok bodov z eliminácií." },
+            knockout: { name: "Knockout 💀", desc: "Drsné súboje 1v1 na kolá bez oživovania! Boti sú agresívnejší a ak ťa porazia, hra okamžite končí!" }
+        };
+
+        // Generovanie presne 80 unikátnych brawlerov
+        const BRAWLERS = {};
+        const specialNames = { 65: "Crow", 66: "Spike", 67: "Leon" };
+        const brawlerIcons = ["🤠", "🔫", "🥊", "🎸", "🐻", "🐂", "🚀", "🧪", "🌹", "🛠️", "💣", "🏹", "🐝", "🧣", "🦅", "🌵", "🦎", "🦸"];
+
+        for(let i = 0; i < 80; i++) {
+            let name = specialNames[i] || `Brawler_${i+1}`;
+            let range = (i % 4 === 0 || i === 66) ? 'blizko' : 'dialka'; // Spike a blízki brawleri
+            let rarity = 'Rare';
+            if (i >= 65) rarity = 'Legendary';
+            else if (i > 40) rarity = 'Epic';
+            else if (i > 15) rarity = 'Super Rare';
+
+            BRAWLERS[i] = {
+                id: i, name: name, rarity: rarity, range: range, icon: brawlerIcons[i % brawlerIcons.length],
+                level: 1, unlocked: i === 0, gadget: false, starpower: false,
+                hp: 3200 + (i * 45), dmg: 340 + (i * 8)
+            };
+        }
+
+        // --- PROGRESSION SYSTÉM & LOCALSTORAGE (Ukladanie dát) ---
+        let state = {
+            trophies: 0, coins: 0, gems: 100, bling: 0, prestige: 0, buffs: 0,
+            selectedBrawler: 0, selectedMode: 'showdown',
+            unlockedBrawlers: [0], brawlerLevels: { 0: 1 },
+            hasGadget: {}, hasStarpower: {}, lastChaosDropDate: null
+        };
+
+        function loadGame() {
+            let saved = localStorage.getItem('BRAWL_STUDIO_ULTIMATE_SAVE');
+            if(saved) {
+                state = {...state, ...JSON.parse(saved)};
+            }
+            // Prepísanie do herných objektov
+            for(let id in BRAWLERS) {
+                BRAWLERS[id].unlocked = state.unlockedBrawlers.includes(parseInt(id));
+                BRAWLERS[id].level = state.brawlerLevels[id] || 1;
+                BRAWLERS[id].gadget = !!state.hasGadget[id];
+                BRAWLERS[id].starpower = !!state.hasStarpower[id];
+            }
+        }
+
+        function saveGame() {
+            state.unlockedBrawlers = [];
+            for(let id in BRAWLERS) {
+                if(BRAWLERS[id].unlocked) state.unlockedBrawlers.push(parseInt(id));
+                state.brawlerLevels[id] = BRAWLERS[id].level;
+                state.hasGadget[id] = BRAWLERS[id].gadget;
+                state.hasStarpower[id] = BRAWLERS[id].starpower;
+            }
+            localStorage.setItem('BRAWL_STUDIO_ULTIMATE_SAVE', JSON.stringify(state));
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('trophies-val').innerText = state.trophies;
+            document.getElementById('coins-val').innerText = state.coins;
+            document.getElementById('gems-val').innerText = state.gems;
+            document.getElementById('bling-val').innerText = state.bling;
+            document.getElementById('prestige-ui').innerText = `🎖️ Prestige: ${state.prestige}`;
+            document.getElementById('buffs-val').innerText = state.buffs;
+            document.getElementById('current-mode-display').innerText = MODES[state.selectedMode].name;
+            
+            let activeB = BRAWLERS[state.selectedBrawler];
+            document.getElementById('active-brawler-display').innerText = `${activeB.name} (Level ${activeB.level})`;
+            document.getElementById('menu-avatar').innerText = activeB.icon;
+        }
+
+        // --- WINDOWS MANAGEMENT ---
+        function openWindow(id) {
+            if(id === 'brawlers-window') renderBrawlersWindow();
+            if(id === 'maps-window') renderModesWindow();
+            document.getElementById(id).style.display = 'block';
+        }
+        function closeWindow(id) { document.getElementById(id).style.display = 'none'; }
+
+        function renderBrawlersWindow() {
+            let grid = document.getElementById('brawlers-grid'); grid.innerHTML = '';
+            for(let id in BRAWLERS) {
+                let b = BRAWLERS[id];
+                let card = document.createElement('div');
+                card.className = `card ${b.unlocked ? 'unlocked' : ''} ${state.selectedBrawler == id ? 'selected' : ''}`;
+                card.innerHTML = `
+                    <div style="font-size:30px;">${b.icon}</div>
+                    <b>${b.name}</b><br><small style="color:#ffcc00;">${b.rarity}</small><br>
+                    <span>Lvl ${b.level}</span><br>
+                    <small>${b.gadget ? '🧪 Gadget' : ''} ${b.starpower ? '✨ SP' : ''}</small>
+                    ${b.unlocked ? `<br><button onclick="event.stopPropagation(); upgradeBrawler(${id})" style="font-size:10px; padding:2px 5px; margin-top:5px;">Upgrade (${b.level * 150}💵)</button>` : '<br><span style="color:red;font-size:11px;">🔒 Uzamknutý</span>'}
+                `;
+                if(b.unlocked) {
+                    card.onclick = () => { state.selectedBrawler = b.id; saveGame(); renderBrawlersWindow(); };
+                }
+                grid.appendChild(card);
+            }
+        }
+
+        function renderModesWindow() {
+            let grid = document.getElementById('modes-grid'); grid.innerHTML = '';
+            for(let mKey in MODES) {
+                let card = document.createElement('div');
+                card.className = `card unlocked ${state.selectedMode === mKey ? 'selected' : ''}`;
+                card.innerHTML = `<b>${MODES[mKey].name}</b><p style="font-size:10px; color:#aaa; margin-top:5px;">${MODES[mKey].desc}</p>`;
+                card.onclick = () => { state.selectedMode = mKey; saveGame(); closeWindow('maps-window'); };
+                grid.appendChild(card);
+            }
+        }
+
+        function upgradeBrawler(id) {
+            let cost = BRAWLERS[id].level * 150;
+            if(state.coins >= cost && BRAWLERS[id].level < 11) {
+                state.coins -= cost; BRAWLERS[id].level++; saveGame(); renderBrawlersWindow();
+            } else { alert("Nedostatok peňazí alebo max level (11) dosiahnutý!"); }
+        }
+
+        function triggerPrestige() {
+            if(state.coins >= 1000) {
+                state.coins -= 1000; state.prestige++; saveGame(); renderBrawlersWindow();
+                alert("Prestige kúpená! Tvoja úroveň prestíže stúpla! 🎖️");
+            } else { alert("Potrebuješ aspoň 1000 mincí na Prestige!"); }
+        }
+
+        function buyBuff() {
+            if(state.coins >= 600) {
+                state.coins -= 600; state.buffs++; saveGame();
+                alert("Kúpený trvalý buff! Tvoj celkový útok stúpol o +5%! 🔥");
+            } else { alert("Nedostatok peňazí!"); }
+        }
+
+        // --- TAP TO OPEN SYSTÉM (STAR DROPY / MEGA BOX) ---
+        let currentBoxRewards = []; let boxClicksRemaining = 0;
+
+        function buyBox(type, cost, currency) {
+            if(state[currency] >= cost) { state[currency] -= cost; setupBoxOpening(type); }
+            else { alert("Nedostatok meny na nákup!"); }
+        }
+
+        function setupBoxOpening(type) {
+            let today = new Date().toDateString();
+            if(type === 'chaos' && state.lastChaosDropDate === today) {
+                alert("Už si dnes mal jeden bezplatný Chaos Drop! Tento zakúpený v obchode sa ti odomkne.");
+            }
+            if(type === 'chaos') state.lastChaosDropDate = today;
+
+            let loops = type === 'megabox' ? 5 : 1;
+            boxClicksRemaining = loops; currentBoxRewards = [];
+
+            for(let i=0; i<loops; i++) {
+                let r = Math.random();
+                if(r < 0.22) { // Šanca na odomknutie nového brawlera
+                    let locked = Object.values(BRAWLERS).filter(b => !b.unlocked);
+                    if(locked.length > 0) {
+                        let targetB = locked[Math.floor(Math.random() * locked.length)];
+                        currentBoxRewards.push({ type: 'brawler', val: targetB.id, txt: `🔥 UNLOCKED BRAWLER: ${targetB.name}! 🎉` });
+                    } else { currentBoxRewards.push({ type: 'coins', val: 400, txt: `💵 400 Mincí` }); }
+                } else if(r < 0.5) {
+                    let cReward = Math.floor(Math.random() * 250) + 100;
+                    currentBoxRewards.push({ type: 'coins', val: cReward, txt: `💵 Získavaš ${cReward} Mincí` });
+                } else if(r < 0.75) {
+                    let gReward = Math.floor(Math.random() * 25) + 5;
+                    currentBoxRewards.push({ type: 'gems', val: gReward, txt: `💎 Získavaš ${gReward} Gemov` });
+                } else if(r < 0.9) {
+                    let bReward = Math.floor(Math.random() * 60) + 20;
+                    currentBoxRewards.push({ type: 'bling', val: bReward, txt: `✨ Získavaš ${bReward} Blingov` });
+                } else { // Gadget alebo Star Power pre aktuálneho brawlera
+                    let active = BRAWLERS[state.selectedBrawler];
+                    if(!active.gadget) currentBoxRewards.push({ type: 'gadget', val: state.selectedBrawler, txt: `🧪 GADGET pre brawler ${active.name}!` });
+                    else if(!active.starpower) currentBoxRewards.push({ type: 'starpower', val: state.selectedBrawler, txt: `✨ STAR POWER pre brawler ${active.name}!` });
+                    else currentBoxRewards.push({ type: 'coins', val: 350, txt: `💵 Bonusových 350 Mincí` });
+                }
+            }
+
+            document.getElementById('box-screen').style.display = 'flex';
+            document.getElementById('box-clicker').style.display = 'block';
+            document.getElementById('close-box-btn').style.display = 'none';
+            document.getElementById('reward-text').innerText = `Máš ${type.toUpperCase()} Drop. Klikaj pre odmeny (${boxClicksRemaining}x)!`;
+            
+            document.getElementById('box-clicker').onclick = () => advanceBox();
+        }
+
+        function advanceBox() {
+            if(currentBoxRewards.length > 0) {
+                let r = currentBoxRewards.pop();
+                document.getElementById('reward-text').innerText = r.txt;
+                
+                if(r.type === 'brawler') BRAWLERS[r.val].unlocked = true;
+                if(r.type === 'coins') state.coins += r.val;
+                if(r.type === 'gems') state.gems += r.val;
+                if(r.type === 'bling') state.bling += r.val;
+                if(r.type === 'gadget') BRAWLERS[r.val].gadget = true;
+                if(r.type === 'starpower') BRAWLERS[r.val].starpower = true;
+
+                boxClicksRemaining--;
+                if(boxClicksRemaining <= 0) {
+                    document.getElementById('box-clicker').style.display = 'none';
+                    document.getElementById('close-box-btn').style.display = 'block';
+                }
+                saveGame();
+            }
+        }
+        function exitBoxScreen() { document.getElementById('box-screen').style.display = 'none'; }
+
+
+        // --- HLAVNÝ HERNÝ ENGINE ---
+        let canvas, ctx, gameActive = false;
+        let player, bots = [], projectiles = [], mapObjects = [], items = [];
+        let ultimateCharge = 0, gameTimer = 0, currentMapLayout = [];
+        let keys = {};
+
+        // Joystick dáta pre mobil
+        let leftJoy = { active: false, startX: 0, startY: 0, moveX: 0, moveY: 0 };
+        let rightJoy = { active: false, startX: 0, startY: 0, moveX: 0, moveY: 0, moved: false };
+
+        function generatePersistentMap() {
+            if(currentMapLayout.length > 0) return; // Ak mapa existuje, nemení sa (neresetuje po skončení hry)
+            currentMapLayout = [];
+            // Generovanie stien a kríkov
+            for (let i = 0; i < 45; i++) {
+                currentMapLayout.push({
+                    x: Math.random() * 1800 + 100,
+                    y: Math.random() * 1300 + 100,
+                    type: Math.random() > 0.45 ? 'wall' : 'bush'
+                });
+            }
+        }
+
+        function startGame() {
+            document.getElementById('main-menu').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            
+            canvas = document.getElementById('gameCanvas'); ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+
+            gameActive = true; ultimateCharge = 0; gameTimer = 2200;
+            projectiles = []; items = []; bots = [];
+
+            let activeB = BRAWLERS[state.selectedBrawler];
+            let dmgMult = 1 + (state.buffs * 0.05) + (activeB.level * 0.1);
+            let hpMult = 1 + (activeB.level * 0.1);
+
+            player = {
+                x: 350, y: 350,
+                hp: Math.floor(activeB.hp * hpMult), maxHp: Math.floor(activeB.hp * hpMult),
+                dmg: Math.floor(activeB.dmg * dmgMult), range: activeB.range,
+                speed: (activeB.name === "Colt" && activeB.starpower) ? 6.5 : 5.2,
+                character: activeB.name, icon: activeB.icon, score: 0, inBush: false, invisible: false, invisibleTimer: 0
+            };
+
+            document.getElementById('gadget-btn').style.display = activeB.gadget ? 'flex' : 'none';
+            document.getElementById('ult-btn').style.display = 'flex';
+
+            generatePersistentMap();
+            mapObjects = JSON.parse(JSON.stringify(currentMapLayout)); // Skopírujeme prebiehajúcu verziu mapy
+
+            // Režimovo špecifické objekty podla tvojho popisu
+            if(state.selectedMode === 'gemgrab') {
+                mapObjects.push({x: 1000, y: 750, type: 'gem_mine'});
+            }
+            if(state.selectedMode === 'heist') {
+                mapObjects.push({x: 1750, y: 750, type: 'safe', hp: 14000}); // Obrí nepriateľský trezor bez botov
+            }
+            if(state.selectedMode === 'brawlball') {
+                items.push({x: 1000, y: 750, type: 'ball', vx: 0, vy: 0});
+            }
+            if(state.selectedMode === 'showdown') {
+                for(let i=0; i<6; i++) {
+                    mapObjects.push({x: Math.random()*1500+200, y:Math.random()*1100+200, type:'box', hp:1600});
+                }
+            }
+
+            // Spawnovanie Botov (Náhodní brawleri z 80, menia sa každú hru)
+            let totalBots = (state.selectedMode === 'knockout') ? 1 : ((state.selectedMode === 'heist') ? 0 : 5);
+            for(let i = 0; i < totalBots; i++) {
+                let randomId = Math.floor(Math.random() * 80);
+                bots.push({
+                    id: i, x: Math.random() * 1500 + 300, y: Math.random() * 1100 + 300,
+                    hp: 3600, maxHp: 3600, dmg: 320, speed: 3.8,
+                    character: BRAWLERS[randomId].name, icon: BRAWLERS[randomId].icon,
+                    range: BRAWLERS[randomId].range, inBush: false, poisonTicks: 0
+                });
+            }
+
+            // Nastavenie ovládania pre PC a Mobil synchrónne
+            window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+            window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+            canvas.addEventListener('mousedown', autoAimAttack);
+
+            setupMobileControls();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- AUTOMATICKÉ MIERENIE (AUTO-AIM) & MANUÁLNE STREĽBY ---
+        function autoAimAttack() {
+            let target = null; let minDist = Infinity;
+            bots.forEach(b => {
+                if(b.inBush && !player.inBush) return; // Kríky bránia zameraniu ak nepriateľ v nich sedí
+                let d = Math.hypot(b.x - player.x, b.y - player.y);
+                if(d < minDist) { minDist = d; target = b; }
+            });
+
+            if(state.selectedMode === 'heist') {
+                let safe = mapObjects.find(o => o.type === 'safe');
+                if(safe && Math.hypot(safe.x - player.x, safe.y - player.y) < minDist) target = safe;
+            }
+
+            let angle = target ? Math.atan2(target.y - player.y, target.x - player.x) : 0;
+            fireWeapon(player, angle, player.dmg, false);
+        }
+
+        function fireWeapon(owner, angle, dmg, isUltimate) {
+            let speed = 14; let spread = isUltimate ? 5 : 1;
+            
+            // Špeciálne útoky Legendárnych Brawlerov
+            if(owner.character === "Leon" && !isUltimate) spread = 4; // 4 čepele Leon
+            if(owner.character === "Spike" && !isUltimate) spread = 1;
+
+            for(let i = 0; i < spread; i++) {
+                let finalAngle = angle + (i * 0.14) - ((spread - 1) * 0.07);
+                projectiles.push({
+                    x: owner.x, y: owner.y,
+                    vx: Math.cos(finalAngle) * speed, vy: Math.sin(finalAngle) * speed,
+                    owner: owner === player ? 'player' : 'bot', dmg: dmg,
+                    range: owner.range === 'blizko' ? 180 : 440, traveled: 0,
+                    isUltimate: isUltimate, character: owner.character
+                });
+            }
+        }
+
+        // --- GADGETY A ULTIMÁTKY (BRAWLER MECHANICS) ---
+        function useGadget() {
+            if(player.character === "Leon") {
+                player.invisible = true; player.invisibleTimer = 900; // 15 sekúnd neviditeľnosti (boti po ňom prestanú ísť)
+                alert("🦎 Leon Gadget: Si na 15 sekúnd neviditeľný pre botov!");
+            } else {
+                player.hp = Math.min(player.maxHp, player.hp + 1600); // Štandardné uzdravenie pre ostatných
+            }
+            document.getElementById('gadget-btn').style.display = 'none';
+        }
+
+        function activateUltimate() {
+            if(ultimateCharge < 100) return;
+            ultimateCharge = 0;
+
+            let target = bots[0] || {x: player.x + 100, y: player.y};
+            let angle = Math.atan2(target.y - player.y, target.x - player.x);
+
+            if(player.character === "Crow") {
+                // Crow Ultina: skok cez pol mapy s rozhodením nožov všade naokolo
+                player.x = target.x; player.y = target.y;
+                for(let a=0; a<Math.PI*2; a+=0.4) fireWeapon(player, a, player.dmg * 0.8, true);
+            } else if(player.character === "Spike") {
+                // Spike Ultina: Spomaľovacie tŕňové pole s veľkým poškodením
+                fireWeapon(player, angle, player.dmg * 1.6, true);
+            } else {
+                // Ničivá ultina (Shelly atď.)
+                fireWeapon(player, angle, player.dmg * 2.2, true);
+            }
+        }
+
+        // --- MOBILNÉ DUAL-JOYSTICK DOTYKOVÉ ROZHRANIE ---
+        function setupMobileControls() {
+            const leftZone = document.getElementById('left-touch-zone');
+            const rightZone = document.getElementById('right-touch-zone');
+            const leftBase = document.getElementById('left-joystick-base');
+            const rightBase = document.getElementById('right-joystick-base');
+            const leftStick = document.getElementById('left-joystick-stick');
+            const rightStick = document.getElementById('right-joystick-stick');
+
+            leftZone.addEventListener('touchstart', e => {
+                let t = e.changedTouches[0]; leftJoy.active = true; leftJoy.startX = t.clientX; leftJoy.startY = t.clientY;
+                leftBase.style.left = `${t.clientX - 55}px`; leftBase.style.top = `${t.clientY - 55}px`; leftBase.style.display = 'block';
+            });
+            leftZone.addEventListener('touchmove', e => {
+                if(!leftJoy.active) return;
+                let t = e.touches[0]; for(let touch of e.touches) { if(touch.clientX < window.innerWidth/2) t = touch; }
+                let dx = t.clientX - leftJoy.startX; let dy = t.clientY - leftJoy.startY;
+                let dist = Math.hypot(dx, dy); let maxD = 45;
+                if(dist > maxD) { dx = (dx/dist)*maxD; dy = (dy/dist)*maxD; }
+                leftStick.style.transform = `translate(${dx}px, ${dy}px)`;
+                leftJoy.moveX = dx / maxD; leftJoy.moveY = dy / maxD;
+            });
+            leftZone.addEventListener('touchend', () => { leftJoy.active = false; leftJoy.moveX = 0; leftJoy.moveY = 0; leftBase.style.display = 'none'; });
+
+            rightZone.addEventListener('touchstart', e => {
+                let t = e.changedTouches[0]; rightJoy.active = true; rightJoy.startX = t.clientX; rightJoy.startY = t.clientY; rightJoy.moved = false;
+                rightBase.style.left = `${t.clientX - 55}px`; rightBase.style.top = `${t.clientY - 55}px`; rightBase.style.display = 'block';
+            });
+            rightZone.addEventListener('touchmove', e => {
+                if(!rightJoy.active) return;
+                let t = e.touches[0]; for(let touch of e.touches) { if(touch.clientX >= window.innerWidth/2) t = touch; }
+                let dx = t.clientX - rightJoy.startX; let dy = t.clientY - rightJoy.startY;
+                let dist = Math.hypot(dx, dy); if(dist > 15) rightJoy.moved = true;
+                let maxD = 45; if(dist > maxD) { dx = (dx/dist)*maxD; dy = (dy/dist)*maxD; }
+                rightStick.style.transform = `translate(${dx}px, ${dy}px)`;
+                rightJoy.moveX = dx; rightJoy.moveY = dy;
+            });
+            rightZone.addEventListener('touchend', () => {
+                if(!rightJoy.active) return; rightJoy.active = false; rightBase.style.display = 'none';
+                if(!rightJoy.moved) { autoAimAttack(); } // Ťuknutie (tap) = Auto-aim výstrel
+                else { fireWeapon(player, Math.atan2(rightJoy.moveY, rightJoy.moveX), player.dmg, false); }
+            });
+        }
+
+        // --- GAME LOOP A LOGIKA BOJA ---
+        function gameLoop() {
+            if(!gameActive) return;
+            updateEngine(); drawEngine();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateEngine() {
+            gameTimer--; player.inBush = false;
+
+            // Pohyb (Klávesnica PC aj mobilný joystick)
+            if(keys['w'] || keys['arrowup']) player.y -= player.speed;
+            if(keys['s'] || keys['arrowdown']) player.y += player.speed;
+            if(keys['a'] || keys['arrowleft']) player.x -= player.speed;
+            if(keys['d'] || keys['arrowright']) player.x += player.speed;
+            if(leftJoy.active) { player.x += leftJoy.moveX * player.speed; player.y += leftJoy.moveY * player.speed; }
+
+            player.x = Math.max(40, Math.min(1960, player.x)); player.y = Math.max(40, Math.min(1460, player.y));
+
+            // Odpočet neviditeľnosti Leona
+            if(player.invisible) { player.invisibleTimer--; if(player.invisibleTimer <= 0) player.invisible = false; }
+
+            // Showdown jedovatý zelený dym (Zóna)
+            if(state.selectedMode === 'showdown' && gameTimer < 1200) {
+                let boundary = (gameTimer / 1200) * 850;
+                if(player.x < 1000 - boundary || player.x > 1000 + boundary || player.y < 750 - boundary || player.y > 750 + boundary) {
+                    if(gameTimer % 25 === 0) player.hp -= 350; // Poškodenie v dyme
+                }
+            }
+
+            // Interakcia s fixnou mapou (Kríky bránia vstupu nepriateľov vo výhľade)
+            mapObjects.forEach((obj, oIdx) => {
+                let d = Math.hypot(obj.x - player.x, obj.y - player.y);
+                if(obj.type === 'wall' && d < 40) { player.x -= (obj.x - player.x)*0.1; player.y -= (obj.y - player.y)*0.1; }
+                if(obj.type === 'bush' && d < 50) { player.inBush = true; } // Kríky fungujú!
+                if(obj.type === 'gem_mine' && gameTimer % 110 === 0) items.push({x: obj.x, y: obj.y, type: 'gem'});
+            });
+
+            // Projektily & Ničenie kríkov a stien ak zasiahne ULT
+            projectiles.forEach((p, pIdx) => {
+                p.x += p.vx; p.y += p.vy; p.traveled += Math.hypot(p.vx, p.vy);
+                if(p.traveled > p.range) { projectiles.splice(pIdx, 1); return; }
+
+                mapObjects.forEach((obj, oIdx) => {
+                    if(Math.hypot(obj.x - p.x, obj.y - p.y) < 38) {
+                        if(p.isUltimate) {
+                            // Ultina ničí steny aj kríky ak ich zasiahne!
+                            if(obj.type === 'wall' || obj.type === 'bush') mapObjects.splice(oIdx, 1);
+                        } else if(obj.type === 'wall') { projectiles.splice(pIdx, 1); return; }
+
+                        if(obj.type === 'box' && p.owner === 'player') {
+                            obj.hp -= p.dmg; projectiles.splice(pIdx, 1);
+                            if(obj.hp <= 0) { items.push({x: obj.x, y: obj.y, type: 'power'}); mapObjects.splice(oIdx,1); }
+                        }
+                        if(obj.type === 'safe' && p.owner === 'player') {
+                            obj.hp -= p.dmg; projectiles.splice(pIdx, 1);
+                            if(obj.hp <= 0) endGame(true);
+                        }
+                    }
+                });
+
+                // Zásahy brawlerov a jed Crowa
+                if(p.owner === 'player') {
+                    bots.forEach((b, bIdx) => {
+                        if(Math.hypot(b.x - p.x, b.y - p.y) < 30) {
+                            b.hp -= p.dmg; projectiles.splice(pIdx, 1);
+                            ultimateCharge = Math.min(100, ultimateCharge + 15);
+
+                            if(p.character === "Crow") b.poisonTicks = 4; // Aplikácia jedu (poison damage)
+
+                            if(p.character === "Spike" && !p.isUltimate) { // Spike výbuch do 6 smerov
+                                for(let a=0; a<Math.PI*2; a+=Math.PI/3) projectiles.push({x: p.x, y: p.y, vx: Math.cos(a)*7, vy:Math.sin(a)*7, owner:'player', dmg:p.dmg*0.5, range:90, traveled:0});
+                            }
+                            if(b.hp <= 0) { player.score += 2; bots.splice(bIdx, 1); if(state.selectedMode === 'knockout' || bots.length === 0) endGame(true); }
+                        }
+                    });
+                } else if(p.owner === 'bot' && Math.hypot(player.x - p.x, player.y - p.y) < 30) {
+                    player.hp -= p.dmg; projectiles.splice(pIdx, 1);
+                    if(player.hp <= 0) endGame(false); // V Knockoute ťa bot zabije a okamžite končíš
+                }
+            });
+
+            // Crow jedovatý efekt (uberá životy každú sekundu)
+            bots.forEach(b => {
+                if(b.poisonTicks > 0 && gameTimer % 60 === 0) { b.hp -= 200; b.poisonTicks--; if(b.hp <= 0) bots.splice(bots.indexOf(b), 1); }
+            });
+
+            // Zbieranie drahokamov, energií a Brawl Ball lopty
+            items.forEach((item, idx) => {
+                let d = Math.hypot(item.x - player.x, item.y - player.y);
+                if(d < 40) {
+                    if(item.type === 'gem') { player.score++; items.splice(idx,1); if(state.selectedMode === 'gemgrab' && player.score >= 5) endGame(true); }
+                    if(item.type === 'power') { player.dmg += 45; player.maxHp += 350; player.hp += 350; items.splice(idx,1); }
+                    if(item.type === 'ball') {
+                        item.x = player.x; item.y = player.y - 35;
+                        if(keys[' '] || rightJoy.moved) { // Vystrelenie lopty ako náboja do brány
+                            item.vx = Math.cos(0) * 10; item.vy = -10;
+                        }
+                    }
+                }
+                if(item.type === 'ball') {
+                    item.x += item.vx || 0; item.y += item.vy || 0;
+                    if(item.y < 80 && item.x > 850 && item.x < 1150) endGame(true); // Gól!
+                }
+            });
+
+            // Inteligencia a boti idú po mne a zabíjajú ma
+            bots.forEach(b => {
+                b.inBush = false;
+                mapObjects.forEach(obj => { if(obj.type === 'bush' && Math.hypot(obj.x - b.x, obj.y - b.y) < 45) b.inBush = true; });
+
+                if(player.invisible) { // Ak je aktivovaný Leon gadget, boti po ňom prestanú ísť
+                    b.x += (Math.random() - 0.5) * b.speed; b.y += (Math.random() - 0.5) * b.speed; return;
+                }
+
+                // Prenasledovanie a prioritný pohyb
+                b.x += Math.sign(player.x - b.x) * b.speed; b.y += Math.sign(player.y - b.y) * b.speed;
+
+                if(Math.hypot(player.x - b.x, player.y - b.y) < 350 && Math.random() < 0.02) {
+                    if(!b.inBush || player.inBush) fireWeapon(b, Math.atan2(player.y - b.y, player.x - b.x), b.dmg, false);
+                }
+            });
+
+            if(gameTimer <= 0) endGame(false);
+
+            // Aktualizácia UI v hre
+            document.getElementById('p-hp').innerText = player.hp;
+            document.getElementById('p-score').innerText = player.score;
+            document.getElementById('ult-btn').innerText = `💥 ${ultimateCharge}%`;
+            document.getElementById('ult-btn').style.background = ultimateCharge >= 100 ? '#f3a712' : '#555';
+        }
+
+        function drawEngine() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let camX = canvas.width / 2 - player.x; let camY = canvas.height / 2 - player.y;
+
+            ctx.save(); ctx.translate(camX, camY);
+            ctx.strokeStyle = '#f3a712'; ctx.lineWidth = 10; ctx.strokeRect(0, 0, 2000, 1500);
+
+            // Vykreslenie Brány pre Brawl Ball na vrchu mapy
+            if(state.selectedMode === 'brawlball') { ctx.fillStyle = '#fff'; ctx.fillRect(850, 0, 300, 40); }
+
+            mapObjects.forEach(obj => {
+                if(obj.type === 'wall') { ctx.fillStyle = '#614126'; ctx.fillRect(obj.x-25, obj.y-25, 50, 50); }
+                if(obj.type === 'bush') { ctx.fillStyle = 'rgba(20, 115, 20, 0.65)'; ctx.beginPath(); ctx.arc(obj.x, obj.y, 45, 0, Math.PI*2); ctx.fill(); }
+                if(obj.type === 'gem_mine') { ctx.fillStyle = '#aa00aa'; ctx.fillRect(obj.x-35, obj.y-35, 70, 70); }
+                if(obj.type === 'safe') { ctx.fillStyle = '#990000'; ctx.fillRect(obj.x-50, obj.y-50, 100, 100); ctx.fillStyle="#fff"; ctx.font="14px Arial"; ctx.fillText(`🏦 TREZOR: ${obj.hp}`, obj.x-45, obj.y-60); }
+                if(obj.type === 'box') { ctx.fillStyle = '#d27d2d'; ctx.fillRect(obj.x-25, obj.y-25, 50, 50); }
+            });
+
+            items.forEach(item => {
+                ctx.fillStyle = item.type === 'gem' ? '#e600e6' : (item.type === 'ball' ? '#ffffff' : '#4caf50');
+                ctx.beginPath(); ctx.arc(item.x, item.y, 14, 0, Math.PI*2); ctx.fill();
+            });
+
+            projectiles.forEach(p => { ctx.fillStyle = p.owner === 'player' ? '#00ffff' : '#ff4500'; ctx.beginPath(); ctx.arc(p.x, p.y, p.isUltimate ? 11 : 6, 0, Math.PI*2); ctx.fill(); });
+
+            // Vykreslenie botov + Ukazovanie HP barov priamo nad brawlerom
+            bots.forEach(b => {
+                if(b.inBush && !player.inBush) return;
+                ctx.fillStyle = '#ff3333'; ctx.beginPath(); ctx.arc(b.x, b.y, 26, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle="#fff"; ctx.font="bold 12px Arial"; ctx.fillText(`${b.icon} ${b.character}`, b.x-25, b.y-45);
+                ctx.fillStyle = 'red'; ctx.fillRect(b.x-25, b.y-38, 50, 6); ctx.fillStyle = 'green'; ctx.fillRect(b.x-25, b.y-38, (b.hp/b.maxHp)*50, 6);
+            });
+
+            // Vykreslenie hráča + Ukazovanie HP nad brawlerom
+            if(!player.invisible) {
+                ctx.fillStyle = '#33cc33'; ctx.beginPath(); ctx.arc(player.x, player.y, 26, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle="#fff"; ctx.font="bold 12px Arial"; ctx.fillText(`${player.icon} ${player.character}`, player.x-25, player.y-45);
+                ctx.fillStyle = 'red'; ctx.fillRect(player.x-25, player.y-38, 50, 6); ctx.fillStyle = '#00ff00'; ctx.fillRect(player.x-25, player.y-38, (player.hp/player.maxHp)*50, 6);
+            }
+
+            ctx.restore();
+        }
+
+        // --- UKONČENIE ZÁPASU (STAR DROP PO KAŽDEJ VÝHRE, CHAOS DROP ZA PRVÚ) ---
+        function endGame(isVictory) {
+            gameActive = false; document.getElementById('game-screen').style.display = 'none'; document.getElementById('main-menu').style.display = 'flex';
+            if(isVictory) {
+                state.trophies += 12; state.coins += 150;
+                let today = new Date().toDateString();
+                
+                if(state.lastChaosDropDate !== today) {
+                    alert("PRVÁ VÝHRA DŇA! Spúšťa sa CHAOS DROP! 🌀");
+                    setupBoxOpening('chaos');
+                } else {
+                    alert("VÍŤAZSTVO! 🎉 Získavaš Star Drop!");
+                    setupBoxOpening('star');
+                }
+            } else { state.trophies = Math.max(0, state.trophies - 6); alert("Porážka! Boti ťa dostali. 💀"); }
+            saveGame();
+        }
+
+        window.onload = () => { loadGame(); updateUI(); if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js'); } };
+    </script>
+</body>
+</html>
